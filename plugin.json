@@ -1,0 +1,15 @@
+{
+  "name": "prompt-vault",
+  "displayName": "Prompt Vault",
+  "version": "1.3.0",
+  "description": "简洁的本地 Prompt 收藏与剪贴板插件，支持分类存储、面板检阅、变量填充并直接放入对话框。",
+  "logo": "assets/logo.svg",
+  "author": "gitlhao",
+  "homepage": "https://github.com/gitlhao/antigravity-prompt-vault",
+  "repository": "https://github.com/gitlhao/antigravity-prompt-vault",
+  "suggestedPrompts": [
+    "打开 Prompt 剪贴板面板",
+    "帮我收藏一个 Prompt 到写作分类",
+    "查看我收藏的所有 Prompt 分类和列表"
+  ]
+}

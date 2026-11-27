@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prompt Vault</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-1: var(--color-background-primary, #ffffff);
+      --bg-2: var(--color-background-secondary, #f6f7f9);
+      --bg-3: var(--color-background-tertiary, #eceef2);
+      --fg-1: var(--color-text-primary, #171717);
+      --fg-2: var(--color-text-secondary, #52525b);
+      --fg-3: var(--color-text-tertiary, #71717a);
+      --border-1: var(--color-border-primary, #e4e4e7);
+      --border-2: var(--color-border-secondary, #d4d4d8);
+      --accent: var(--color-ring-primary, #4f46e5);
+      --info-bg: var(--color-background-info, #eef2ff);
+      --info-fg: var(--color-text-info, #4338ca);
+      --ok-bg: var(--color-background-success, #ecfdf5);
+      --ok-fg: var(--color-text-success, #047857);
+      --danger-bg: var(--color-background-danger, #fef2f2);
+      --danger-fg: var(--color-text-danger, #b91c1c);
+      --font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+
+      --hairline: color-mix(in srgb, var(--fg-1) 8%, transparent);
+      --hairline-strong: color-mix(in srgb, var(--fg-1) 15%, transparent);
+      --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+      --accent-ring: color-mix(in srgb, var(--accent) 36%, transparent);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-1: var(--color-background-primary, #18181b);
+        --bg-2: var(--color-background-secondary, #202024);
+        --bg-3: var(--color-background-tertiary, #2a2a30);
+        --fg-1: var(--color-text-primary, #f4f4f5);
+        --fg-2: var(--color-text-secondary, #a1a1aa);
+        --fg-3: var(--color-text-tertiary, #71717a);
+        --border-1: var(--color-border-primary, #2e2e36);
+        --border-2: var(--color-border-secondary, #3f3f46);
+        --accent: var(--color-ring-primary, #6366f1);
+        --info-bg: var(--color-background-info, rgba(99, 102, 241, 0.16));
+        --info-fg: var(--color-text-info, #a5b4fc);
+        --ok-bg: var(--color-background-success, rgba(16, 185, 129, 0.16));
+        --ok-fg: var(--color-text-success, #6ee7b7);
+        --danger-bg: var(--color-background-danger, rgba(239, 68, 68, 0.16));
+        --danger-fg: var(--color-text-danger, #fca5a5);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-1);
+      color: var(--fg-1);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ultra-thin scrollbars */
+    .list-pane::-webkit-scrollbar,
+    .inline-textarea::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .list-pane::-webkit-scrollbar-track,
+    .inline-textarea::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .list-pane::-webkit-scrollbar-thumb,
+    .inline-textarea::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--fg-1) 16%, transparent);
+      border-radius: 999px;
+    }
+    .list-pane::-webkit-scrollbar-thumb:hover,
+    .inline-textarea::-webkit-scrollbar-thumb:hover {
+      background: color-mix(in srgb, var(--fg-1) 28%, transparent);
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 10px 12px 9px;
+      border-bottom: 1px solid var(--hairline);
+      background: var(--bg-1);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .header-inner {
+      max-width: 760px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .search-wrap {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--fg-3);
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .search-box {
+      width: 100%;
+      height: 32px;
+      padding: 0 10px 0 30px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      background: var(--bg-2);
+      color: var(--fg-1);
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+    .search-box::placeholder { color: var(--fg-3); }
+    .search-box:hover { border-color: var(--hairline-strong); }
+    .search-box:focus {
+      border-color: var(--accent-ring);
+      background: var(--bg-1);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      background: var(--bg-2);
+      color: var(--fg-1);
+      padding: 5px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, opacity 0.12s ease, transform 0.08s ease;
+    }
+    button svg {
+      flex-shrink: 0;
+    }
+    button:hover {
+      background: var(--bg-3);
+      border-color: var(--hairline-strong);
+    }
+    button:active { transform: translateY(0.5px); }
+    button:disabled { opacity: 0.48; cursor: not-allowed; transform: none; }
+
+    button.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #ffffff;
+      font-weight: 550;
+    }
+    button.primary:hover {
+      opacity: 0.92;
+      background: var(--accent);
+      border-color: transparent;
+    }
+
+    button.subtle-new {
+      height: 32px;
+      padding: 0 11px;
+      background: var(--accent-soft);
+      border-color: transparent;
+      color: var(--accent);
+      font-weight: 550;
+    }
+    button.subtle-new:hover {
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+      border-color: transparent;
+    }
+
+    button.icon-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      color: var(--fg-2);
+    }
+    button.icon-btn:hover { color: var(--fg-1); }
+
+    button.save-btn {
+      background: var(--ok-bg);
+      border-color: transparent;
+      color: var(--ok-fg);
+      font-weight: 600;
+    }
+    button.save-btn:hover {
+      opacity: 0.9;
+      border-color: transparent;
+    }
+    button.danger {
+      background: var(--danger-bg);
+      border-color: transparent;
+      color: var(--danger-fg);
+    }
+    button.danger:hover {
+      opacity: 0.9;
+      border-color: transparent;
+    }
+    button.ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--fg-2);
+      padding: 4px 7px;
+    }
+    button.ghost:hover {
+      background: color-mix(in srgb, var(--fg-1) 6%, transparent);
+      border-color: transparent;
+      color: var(--fg-1);
+    }
+    button.xs {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+    button.quiet-pill {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--fg-1) 6%, transparent);
+      border-color: transparent;
+      color: var(--fg-2);
+    }
+    button.quiet-pill:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: transparent;
+    }
+    button.quiet-icon {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 6px;
+      background: transparent;
+      border-color: transparent;
+      color: var(--fg-3);
+    }
+    button.quiet-icon:hover {
+      background: color-mix(in srgb, var(--fg-1) 7%, transparent);
+      color: var(--fg-1);
+      border-color: transparent;
+    }
+
+    .categories {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 1px;
+      scrollbar-width: none;
+    }
+    .categories::-webkit-scrollbar { display: none; }
+
+    .cat-pill {
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11.5px;
+      border: 1px solid transparent;
+      background: color-mix(in srgb, var(--fg-1) 5%, transparent);
+      color: var(--fg-2);
+      flex-shrink: 0;
+      gap: 5px;
+    }
+    .cat-pill:hover {
+      background: color-mix(in srgb, var(--fg-1) 9%, transparent);
+      border-color: transparent;
+      color: var(--fg-1);
+    }
+    .cat-pill .count {
+      font-variant-numeric: tabular-nums;
+      font-size: 10.5px;
+      opacity: 0.72;
+    }
+    .cat-pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: transparent;
+      font-weight: 600;
+    }
+    .cat-pill.active .count { opacity: 0.9; }
+
+    .attached-bar {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 12px;
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+      border-bottom: 1px solid var(--hairline);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .attached-bar.visible { display: flex; }
+    .attached-inner {
+      max-width: 760px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .attached-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+
+    .list-pane {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px 28px;
+    }
+
+    .list-inner {
+      max-width: 760px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card {
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--hairline);
+      background: var(--bg-1);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+    .card:hover {
+      border-color: var(--hairline-strong);
+      background: var(--bg-2);
+    }
+    .card.expanded {
+      cursor: default;
+      border-color: transparent;
+      background: var(--bg-2);
+      border-radius: 12px;
+      padding: 14px;
+      gap: 10px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--accent-ring);
+    }
+    .card.composer {
+      cursor: default;
+      border-color: transparent;
+      background: var(--bg-2);
+      border-radius: 12px;
+      padding: 14px;
+      gap: 9px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--accent-ring);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .card-title {
+      font-weight: 600;
+      font-size: 13.5px;
+      letter-spacing: -0.01em;
+      color: var(--fg-1);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-chevron {
+      color: var(--fg-3);
+      opacity: 0.45;
+      flex-shrink: 0;
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .card:hover .card-chevron {
+      opacity: 0.9;
+      transform: translateY(1px);
+    }
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .card-preview {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--fg-2);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding-top: 1px;
+    }
+    .badge {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: color-mix(in srgb, var(--fg-1) 6%, transparent);
+      color: var(--fg-2);
+    }
+    .badge.cat {
+      background: var(--info-bg);
+      color: var(--info-fg);
+      font-weight: 500;
+    }
+
+    .inline-title-input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--fg-1);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      padding: 3px 7px;
+      margin-left: -7px;
+      outline: none;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .inline-title-input:hover {
+      background: var(--bg-1);
+      border-color: var(--hairline);
+    }
+    .inline-title-input:focus {
+      background: var(--bg-1);
+      border-color: var(--accent-ring);
+    }
+
+    .inline-meta-edit {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .meta-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-1);
+      border: 1px solid var(--hairline);
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      color: var(--fg-3);
+      transition: border-color 0.12s ease;
+    }
+    .meta-field:focus-within {
+      border-color: var(--accent-ring);
+    }
+    .meta-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      color: var(--fg-3);
+      font-weight: 500;
+    }
+    .meta-field input {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+      border: none;
+      background: transparent;
+      color: var(--fg-1);
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+    .meta-field.cat-field {
+      flex: 0 1 136px;
+      min-width: 112px;
+    }
+    .meta-field.tags-field {
+      flex: 1 1 160px;
+      min-width: 140px;
+    }
+
+    .vars-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 7px;
+      padding: 9px;
+      border-radius: 9px;
+      background: var(--bg-1);
+      border: 1px solid var(--hairline);
+    }
+    .var-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .var-field label {
+      font-size: 11px;
+      color: var(--fg-2);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .var-field input {
+      height: 27px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--hairline);
+      background: var(--bg-2);
+      color: var(--fg-1);
+      font-size: 12px;
+      outline: none;
+    }
+    .var-field input:focus { border-color: var(--accent-ring); }
+
+    .editor-box {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .inline-textarea {
+      width: 100%;
+      min-height: 140px;
+      max-height: 440px;
+      overflow-y: auto;
+      padding: 11px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--hairline);
+      background: var(--bg-1);
+      color: var(--fg-1);
+      font-family: inherit;
+      font-size: 12.5px;
+      line-height: 1.65;
+      resize: none;
+      outline: none;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .inline-textarea:focus {
+      border-color: var(--accent-ring);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .editor-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      font-size: 11px;
+      color: var(--fg-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .dirty-hint {
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .dirty-hint.visible {
+      opacity: 1;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 2px;
+    }
+    .spacer { flex: 1; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .composer-input {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--hairline);
+      background: var(--bg-1);
+      color: var(--fg-1);
+      font-family: inherit;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .composer-input:focus {
+      border-color: var(--accent-ring);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .empty {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--fg-3);
+      font-size: 12.5px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: var(--fg-1);
+      color: var(--bg-1);
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 40;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.err { background: var(--danger-fg); color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="header-inner">
+        <div class="toolbar">
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </span>
+            <input id="searchInput" class="search-box" type="search" placeholder="搜索标题、正文、分类或标签…" />
+          </div>
+          <button id="newBtn" class="subtle-new" type="button">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>新建</span>
+          </button>
+          <button id="refreshBtn" class="icon-btn" type="button" title="刷新">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
+          </button>
+        </div>
+        <div id="categoriesBar" class="categories"></div>
+      </div>
+    </div>
+
+    <div id="attachedBar" class="attached-bar">
+      <div class="attached-inner">
+        <span id="attachedText" class="attached-text"></span>
+        <button id="clearAttachedBtn" class="xs" type="button">清空</button>
+      </div>
+    </div>
+
+    <div id="listPane" class="list-pane">
+      <div id="listInner" class="list-inner">
+        <div class="empty">正在加载 Prompt 收藏…</div>
+      </div>
+    </div>
+
+    <datalist id="categorySuggestions"></datalist>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script type="module">
+    /*__EXT_APPS_SDK__*/
+
+    const app = new App({ name: "Prompt Vault", version: "1.3.0" }, {});
+
+    const ICONS = {
+      copy: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
+      chevronDown: `<svg class="card-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+      chevronUp: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>`,
+      trash: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+      folder: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`,
+      tag: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>`,
+      insert: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg>`,
+      send: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>`,
+    };
+
+    const state = {
+      prompts: [],
+      categories: [],
+      activeCategory: "",
+      searchQuery: "",
+      expandedKey: "",
+      creating: false,
+      edits: {},
+      varValues: {},
+      confirmDeleteKey: "",
+      attachedTitle: "",
+      caps: {},
+      hydrated: false,
+    };
+
+    const $search = document.getElementById("searchInput");
+    const $newBtn = document.getElementById("newBtn");
+    const $refreshBtn = document.getElementById("refreshBtn");
+    const $categoriesBar = document.getElementById("categoriesBar");
+    const $attachedBar = document.getElementById("attachedBar");
+    const $attachedText = document.getElementById("attachedText");
+    const $clearAttachedBtn = document.getElementById("clearAttachedBtn");
+    const $listInner = document.getElementById("listInner");
+    const $catSuggestions = document.getElementById("categorySuggestions");
+    const $toast = document.getElementById("toast");
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      $toast.textContent = msg;
+      $toast.className = isError ? "toast err show" : "toast show";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        $toast.className = "toast";
+      }, 2200);
+    }
+
+    function promptKey(item) {
+      return `${encodeURIComponent(item.category)}::${encodeURIComponent(item.id)}`;
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function parseTagsText(raw) {
+      return String(raw || "")
+        .split(/[,，\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+
+    function extractVariables(content) {
+      const vars = [];
+      const seen = new Set();
+      const re = /\{\{\s*([^{}]+?)\s*\}\}/g;
+      let match;
+      while ((match = re.exec(content)) !== null) {
+        const name = match[1].trim();
+        if (name && !seen.has(name)) {
+          seen.add(name);
+          vars.push(name);
+        }
+      }
+      return vars;
+    }
+
+    function resolvePromptText(item) {
+      const vars = extractVariables(item.content || "");
+      let text = item.content || "";
+      if (vars.length === 0) return text;
+      const values = state.varValues[promptKey(item)] || {};
+      return text.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (full, rawName) => {
+        const name = rawName.trim();
+        const val = values[name];
+        return val !== undefined && val !== "" ? val : full;
+      });
+    }
+
+    function autoResizeTextarea(el) {
+      if (!el) return;
+      el.style.height = "auto";
+      el.style.height = `${Math.min(440, Math.max(140, el.scrollHeight + 2))}px`;
+    }
+
+    function getDraftFor(item) {
+      const key = promptKey(item);
+      if (state.edits[key]) return state.edits[key];
+      return {
+        title: item.title,
+        category: item.category,
+        tagsText: (item.tags || []).join(", "),
+        content: resolvePromptText(item),
+      };
+    }
+
+    function isItemDirty(item) {
+      const key = promptKey(item);
+      const draft = state.edits[key];
+      if (!draft) return false;
+      const cleanTitle = (draft.title || "").trim();
+      const cleanCat = (draft.category || "").trim() || "默认";
+      const origTags = (item.tags || []).join(",");
+      const newTags = parseTagsText(draft.tagsText).join(",");
+      return (
+        cleanTitle !== item.title ||
+        cleanCat !== item.category ||
+        newTags !== origTags ||
+        draft.content !== item.content
+      );
+    }
+
+    function getFilteredPrompts() {
+      const needle = state.searchQuery.trim().toLowerCase();
+      return state.prompts.filter((item) => {
+        if (state.activeCategory && item.category !== state.activeCategory) {
+          return false;
+        }
+        if (!needle) return true;
+        const hay = [
+          item.id,
+          item.title,
+          item.category,
+          ...(item.tags || []),
+          item.content,
+        ]
+          .join("\n")
+          .toLowerCase();
+        return hay.includes(needle);
+      });
+    }
+
+    function applySnapshot(snap) {
+      if (!snap || !Array.isArray(snap.prompts)) return;
+      state.hydrated = true;
+      state.prompts = snap.prompts;
+      state.categories = Array.isArray(snap.categories) ? snap.categories : [];
+      if (snap.initialCategory) {
+        state.activeCategory = snap.initialCategory;
+      } else if (
+        state.activeCategory &&
+        !state.categories.some((c) => c.name === state.activeCategory)
+      ) {
+        state.activeCategory = "";
+      }
+      if (snap.initialQuery) {
+        state.searchQuery = snap.initialQuery;
+        $search.value = snap.initialQuery;
+      }
+
+      if (
+        state.expandedKey &&
+        !state.prompts.some((p) => promptKey(p) === state.expandedKey)
+      ) {
+        state.expandedKey = "";
+      }
+      renderAll();
+    }
+
+    async function refreshFromServer() {
+      $refreshBtn.disabled = true;
+      try {
+        const res = await app.callServerTool({
+          name: "app_get_vault_state",
+          arguments: {},
+        });
+        if (res?.isError) {
+          showToast(res.content?.[0]?.text || "刷新失败", true);
+          return;
+        }
+        if (res?.structuredContent) {
+          applySnapshot(res.structuredContent);
+        }
+      } catch (err) {
+        showToast(`刷新失败: ${err?.message || err}`, true);
+      } finally {
+        $refreshBtn.disabled = false;
+      }
+    }
+
+    async function copyToClipboard(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (_) {}
+      ta.remove();
+      return ok;
+    }
+
+    async function attachTextToDialog(title, text) {
+      try {
+        await app.updateModelContext({
+          content: [{ type: "text", text }],
+        });
+        state.attachedTitle = title;
+        renderAttachedBar();
+        showToast("已放入对话框，发送下一条消息即可带上");
+      } catch (err) {
+        showToast(`放入失败: ${err?.message || err}`, true);
+      }
+    }
+
+    async function sendTextToDialog(text) {
+      try {
+        await app.sendMessage({
+          role: "user",
+          content: [{ type: "text", text }],
+        });
+        showToast("已发送到当前对话");
+      } catch (err) {
+        showToast(`发送失败: ${err?.message || err}`, true);
+      }
+    }
+
+    async function clearDialogContext() {
+      try {
+        await app.updateModelContext({ content: [] });
+        state.attachedTitle = "";
+        renderAttachedBar();
+        showToast("已清空对话框上下文");
+      } catch (err) {
+        showToast(`清空失败: ${err?.message || err}`, true);
+      }
+    }
+
+    function renderAttachedBar() {
+      if (state.attachedTitle && state.caps?.updateModelContext) {
+        $attachedText.textContent = `已放入对话框：${state.attachedTitle}`;
+        $attachedBar.classList.add("visible");
+      } else {
+        $attachedBar.classList.remove("visible");
+      }
+    }
+
+    function renderCategories() {
+      const total = state.prompts.length;
+      const pills = [
+        `<button class="cat-pill ${state.activeCategory === "" ? "active" : ""}" data-cat="">全部 <span class="count">${total}</span></button>`,
+      ];
+      for (const cat of state.categories) {
+        const active = state.activeCategory === cat.name ? "active" : "";
+        pills.push(
+          `<button class="cat-pill ${active}" data-cat="${escapeHtml(cat.name)}">${escapeHtml(cat.name)} <span class="count">${cat.count}</span></button>`
+        );
+      }
+      $categoriesBar.innerHTML = pills.join("");
+      $catSuggestions.innerHTML = state.categories
+        .map((c) => `<option value="${escapeHtml(c.name)}"></option>`)
+        .join("");
+    }
+
+    function renderComposerHtml() {
+      if (!state.creating) return "";
+      const defaultCat = state.activeCategory || "默认";
+      return `
+        <form id="newComposerForm" class="card composer">
+          <div class="card-top">
+            <strong style="font-size:13.5px">新建 Prompt</strong>
+            <button id="cancelNewBtn" class="xs ghost" type="button">取消</button>
+          </div>
+          <input id="newTitle" class="composer-input" required placeholder="标题（例如：代码审查专家）" />
+          <div class="form-grid">
+            <input id="newCategory" class="composer-input" list="categorySuggestions" value="${escapeHtml(defaultCat)}" placeholder="分类（默认）" />
+            <input id="newTags" class="composer-input" placeholder="标签（逗号分隔）" />
+          </div>
+          <textarea id="newContent" class="inline-textarea" required placeholder="输入 Prompt 内容（支持 {{变量}} 占位符）…"></textarea>
+          <div class="card-footer">
+            <span class="spacer"></span>
+            <button id="cancelNewBtn2" class="ghost" type="button">取消</button>
+            <button id="saveNewBtn" class="primary" type="submit">保存</button>
+          </div>
+        </form>
+      `;
+    }
+
+    function renderCollapsedCardHtml(item, canAttach) {
+      const key = promptKey(item);
+      const tagsHtml = (item.tags || [])
+        .slice(0, 3)
+        .map((t) => `<span class="badge">#${escapeHtml(t)}</span>`)
+        .join("");
+      const preview = escapeHtml(item.content || "").replace(/\s+/g, " ");
+      return `
+        <div class="card" data-key="${escapeHtml(key)}">
+          <div class="card-top">
+            <div class="card-title-wrap">
+              <span class="card-title">${escapeHtml(item.title)}</span>
+              ${ICONS.chevronDown}
+            </div>
+            <div class="card-actions">
+              ${canAttach ? `<button class="quiet-pill" data-action="attach" data-key="${escapeHtml(key)}" type="button">放入</button>` : ""}
+              <button class="quiet-icon" data-action="copy" data-key="${escapeHtml(key)}" type="button" title="复制">${ICONS.copy}</button>
+            </div>
+          </div>
+          <div class="card-preview">${preview}</div>
+          <div class="meta-row">
+            <span class="badge cat">${escapeHtml(item.category)}</span>
+            ${tagsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderExpandedCardHtml(item, canAttach, canSend) {
+      const key = promptKey(item);
+      const draft = getDraftFor(item);
+      const dirty = isItemDirty(item);
+      const vars = extractVariables(item.content || "");
+      const values = state.varValues[key] || {};
+      const confirmingDelete = state.confirmDeleteKey === key;
+      const charCount = (draft.content || "").length;
+
+      const varsHtml =
+        vars.length > 0
+          ? `<div class="vars-grid">
+              ${vars
+                .map(
+                  (v) => `
+                <div class="var-field">
+                  <label>{{${escapeHtml(v)}}}</label>
+                  <input data-var="${escapeHtml(v)}" value="${escapeHtml(values[v] || "")}" placeholder="填入 ${escapeHtml(v)}…" />
+                </div>`
+                )
+                .join("")}
+            </div>`
+          : "";
+
+      return `
+        <div class="card expanded" data-key="${escapeHtml(key)}" data-expanded="true">
+          <div class="card-top">
+            <input id="inlineTitle" class="inline-title-input" value="${escapeHtml(draft.title)}" placeholder="输入标题…" />
+            <div class="card-actions">
+              <button id="collapseCardBtn" class="xs ghost" type="button" title="收起">
+                ${ICONS.chevronUp}
+                <span>收起</span>
+              </button>
+              ${
+                confirmingDelete
+                  ? `<button id="confirmDelBtn" class="xs danger" type="button">确认删除</button>
+                     <button id="cancelDelBtn" class="xs ghost" type="button">取消</button>`
+                  : `<button id="delCardBtn" class="quiet-icon" type="button" title="删除">${ICONS.trash}</button>`
+              }
+            </div>
+          </div>
+
+          <div class="inline-meta-edit">
+            <label class="meta-field cat-field">
+              <span class="meta-label">${ICONS.folder}<span>分类</span></span>
+              <input id="inlineCategory" list="categorySuggestions" value="${escapeHtml(draft.category)}" placeholder="默认" />
+            </label>
+            <label class="meta-field tags-field">
+              <span class="meta-label">${ICONS.tag}<span>标签</span></span>
+              <input id="inlineTags" value="${escapeHtml(draft.tagsText)}" placeholder="用逗号分隔标签…" />
+            </label>
+          </div>
+
+          ${varsHtml}
+
+          <div class="editor-box">
+            <textarea id="inlineContent" class="inline-textarea" placeholder="输入 Prompt 内容…"></textarea>
+            <div class="editor-status">
+              <span id="charCountLabel">${charCount} 字</span>
+              <span id="dirtyHint" class="dirty-hint ${dirty ? "visible" : ""}">⌘S 保存修改</span>
+            </div>
+          </div>
+
+          <div class="card-footer">
+            ${canAttach ? `<button id="attachExpandedBtn" class="primary" type="button">${ICONS.insert}<span>放入对话框</span></button>` : ""}
+            ${canSend ? `<button id="sendExpandedBtn" type="button">${ICONS.send}<span>直接发送</span></button>` : ""}
+            <button id="copyExpandedBtn" type="button">${ICONS.copy}<span>复制</span></button>
+            <span class="spacer"></span>
+            <button id="resetInlineBtn" class="xs ghost" type="button" style="${dirty ? "" : "display:none"}">还原</button>
+            <button id="saveInlineBtn" class="xs save-btn" type="button" style="${dirty ? "" : "display:none"}">保存</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindExpandedCard(item) {
+      const key = promptKey(item);
+      const cardEl = $listInner.querySelector('[data-expanded="true"]');
+      if (!cardEl) return;
+
+      const titleEl = document.getElementById("inlineTitle");
+      const catEl = document.getElementById("inlineCategory");
+      const tagsEl = document.getElementById("inlineTags");
+      const contentEl = document.getElementById("inlineContent");
+      const saveBtn = document.getElementById("saveInlineBtn");
+      const resetBtn = document.getElementById("resetInlineBtn");
+      const charCountEl = document.getElementById("charCountLabel");
+      const dirtyHintEl = document.getElementById("dirtyHint");
+
+      const draft = getDraftFor(item);
+      if (contentEl) {
+        contentEl.value = draft.content;
+        autoResizeTextarea(contentEl);
+      }
+
+      function syncDirtyState() {
+        const currentContent = contentEl ? contentEl.value : item.content;
+        state.edits[key] = {
+          title: titleEl ? titleEl.value : item.title,
+          category: catEl ? catEl.value : item.category,
+          tagsText: tagsEl ? tagsEl.value : "",
+          content: currentContent,
+        };
+        if (charCountEl) {
+          charCountEl.textContent = `${currentContent.length} 字`;
+        }
+        const dirty = isItemDirty(item);
+        if (saveBtn) saveBtn.style.display = dirty ? "inline-flex" : "none";
+        if (resetBtn) resetBtn.style.display = dirty ? "inline-flex" : "none";
+        if (dirtyHintEl) dirtyHintEl.classList.toggle("visible", dirty);
+      }
+
+      titleEl?.addEventListener("input", syncDirtyState);
+      catEl?.addEventListener("input", syncDirtyState);
+      tagsEl?.addEventListener("input", syncDirtyState);
+      contentEl?.addEventListener("input", () => {
+        autoResizeTextarea(contentEl);
+        syncDirtyState();
+      });
+
+      cardEl.querySelectorAll("[data-var]").forEach((input) => {
+        input.addEventListener("input", (e) => {
+          const vName = e.target.getAttribute("data-var");
+          if (!state.varValues[key]) state.varValues[key] = {};
+          state.varValues[key][vName] = e.target.value;
+          if (contentEl) {
+            contentEl.value = resolvePromptText(item);
+            autoResizeTextarea(contentEl);
+            syncDirtyState();
+          }
+        });
+      });
+
+      async function saveInlineEdits() {
+        const newTitle = (titleEl?.value || "").trim();
+        const newCategory = (catEl?.value || "").trim() || "默认";
+        const newTags = parseTagsText(tagsEl?.value || "");
+        const newContent = contentEl?.value || "";
+        if (!newTitle || !newContent.trim()) {
+          showToast("标题和内容不能为空", true);
+          return;
+        }
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+          const res = await app.callServerTool({
+            name: "update_prompt",
+            arguments: {
+              id: item.id,
+              category: item.category,
+              new_title: newTitle,
+              new_category: newCategory,
+              new_tags: newTags,
+              new_content: newContent,
+            },
+          });
+          if (res?.isError) {
+            showToast(res.content?.[0]?.text || "保存失败", true);
+            return;
+          }
+          delete state.edits[key];
+          delete state.varValues[key];
+          const saved = res?.structuredContent;
+          if (saved?.id && saved?.category) {
+            state.expandedKey = promptKey(saved);
+            if (state.activeCategory && state.activeCategory !== saved.category) {
+              state.activeCategory = saved.category;
+            }
+          }
+          showToast("已保存");
+          await refreshFromServer();
+        } catch (err) {
+          showToast(`保存失败: ${err?.message || err}`, true);
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+        }
+      }
+
+      cardEl.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          if (isItemDirty(item)) saveInlineEdits();
+        }
+      });
+
+      saveBtn?.addEventListener("click", saveInlineEdits);
+
+      resetBtn?.addEventListener("click", () => {
+        delete state.edits[key];
+        delete state.varValues[key];
+        renderList();
+      });
+
+      document.getElementById("collapseCardBtn")?.addEventListener("click", () => {
+        state.expandedKey = "";
+        state.confirmDeleteKey = "";
+        renderList();
+      });
+
+      document.getElementById("delCardBtn")?.addEventListener("click", () => {
+        state.confirmDeleteKey = key;
+        renderList();
+      });
+
+      document.getElementById("cancelDelBtn")?.addEventListener("click", () => {
+        state.confirmDeleteKey = "";
+        renderList();
+      });
+
+      document.getElementById("confirmDelBtn")?.addEventListener("click", async () => {
+        try {
+          const res = await app.callServerTool({
+            name: "delete_prompt",
+            arguments: { id: item.id, category: item.category },
+          });
+          if (res?.isError) {
+            showToast(res.content?.[0]?.text || "删除失败", true);
+            return;
+          }
+          delete state.edits[key];
+          delete state.varValues[key];
+          state.confirmDeleteKey = "";
+          state.expandedKey = "";
+          showToast("已删除");
+          await refreshFromServer();
+        } catch (err) {
+          showToast(`删除失败: ${err?.message || err}`, true);
+        }
+      });
+
+      document.getElementById("attachExpandedBtn")?.addEventListener("click", () => {
+        const text = contentEl ? contentEl.value : resolvePromptText(item);
+        const title = (titleEl?.value || "").trim() || item.title;
+        attachTextToDialog(title, text);
+      });
+
+      document.getElementById("sendExpandedBtn")?.addEventListener("click", () => {
+        const text = contentEl ? contentEl.value : resolvePromptText(item);
+        sendTextToDialog(text);
+      });
+
+      document.getElementById("copyExpandedBtn")?.addEventListener("click", async () => {
+        const text = contentEl ? contentEl.value : resolvePromptText(item);
+        const ok = await copyToClipboard(text);
+        showToast(ok ? "已复制到剪贴板 ✓" : "复制失败", !ok);
+      });
+    }
+
+    function bindComposer() {
+      const form = document.getElementById("newComposerForm");
+      if (!form) return;
+      const titleEl = document.getElementById("newTitle");
+      const catEl = document.getElementById("newCategory");
+      const tagsEl = document.getElementById("newTags");
+      const contentEl = document.getElementById("newContent");
+      const saveBtn = document.getElementById("saveNewBtn");
+
+      contentEl?.addEventListener("input", () => autoResizeTextarea(contentEl));
+
+      const closeComposer = () => {
+        state.creating = false;
+        renderList();
+      };
+      document.getElementById("cancelNewBtn")?.addEventListener("click", closeComposer);
+      document.getElementById("cancelNewBtn2")?.addEventListener("click", closeComposer);
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const title = (titleEl?.value || "").trim();
+        const category = (catEl?.value || "").trim() || "默认";
+        const tags = parseTagsText(tagsEl?.value || "");
+        const content = contentEl?.value || "";
+        if (!title || !content.trim()) return;
+
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+          const res = await app.callServerTool({
+            name: "save_prompt",
+            arguments: { title, category, tags, content },
+          });
+          if (res?.isError) {
+            showToast(res.content?.[0]?.text || "保存失败", true);
+            return;
+          }
+          state.creating = false;
+          const saved = res?.structuredContent;
+          if (saved?.id && saved?.category) {
+            state.expandedKey = promptKey(saved);
+            state.activeCategory = "";
+          }
+          showToast("已保存");
+          await refreshFromServer();
+        } catch (err) {
+          showToast(`保存失败: ${err?.message || err}`, true);
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+        }
+      });
+
+      titleEl?.focus();
+    }
+
+    function renderList(scrollToExpanded = false) {
+      if (!state.hydrated) {
+        $listInner.innerHTML = `<div class="empty">正在加载 Prompt 收藏…</div>`;
+        return;
+      }
+
+      const items = getFilteredPrompts();
+      const canAttach = Boolean(state.caps?.updateModelContext);
+      const canSend = Boolean(state.caps?.message);
+      const composerHtml = renderComposerHtml();
+
+      if (items.length === 0 && !state.creating) {
+        $listInner.innerHTML =
+          state.prompts.length === 0
+            ? `<div class="empty">还没有收藏任何 Prompt，点击右上角「+ 新建」开始。</div>`
+            : `<div class="empty">当前筛选条件下没有匹配的 Prompt。</div>`;
+        return;
+      }
+
+      const cardsHtml = items
+        .map((item) =>
+          promptKey(item) === state.expandedKey
+            ? renderExpandedCardHtml(item, canAttach, canSend)
+            : renderCollapsedCardHtml(item, canAttach)
+        )
+        .join("");
+
+      $listInner.innerHTML = composerHtml + cardsHtml;
+
+      if (state.creating) bindComposer();
+
+      const expandedItem = items.find((p) => promptKey(p) === state.expandedKey);
+      if (expandedItem) {
+        bindExpandedCard(expandedItem);
+        if (scrollToExpanded) {
+          const el = $listInner.querySelector('[data-expanded="true"]');
+          el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+    }
+
+    function renderAll() {
+      renderAttachedBar();
+      renderCategories();
+      renderList();
+    }
+
+    $search.addEventListener("input", () => {
+      state.searchQuery = $search.value;
+      renderList();
+    });
+
+    $categoriesBar.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      state.activeCategory = btn.getAttribute("data-cat") || "";
+      state.confirmDeleteKey = "";
+      renderCategories();
+      renderList();
+    });
+
+    $listInner.addEventListener("click", async (e) => {
+      const actionBtn = e.target.closest("[data-action]");
+      if (actionBtn) {
+        e.stopPropagation();
+        const key = actionBtn.getAttribute("data-key");
+        const item = state.prompts.find((p) => promptKey(p) === key);
+        if (!item) return;
+        const action = actionBtn.getAttribute("data-action");
+        if (action === "attach") {
+          await attachTextToDialog(item.title, resolvePromptText(item));
+        }
+        if (action === "copy") {
+          const ok = await copyToClipboard(resolvePromptText(item));
+          showToast(ok ? "已复制到剪贴板 ✓" : "复制失败", !ok);
+        }
+        return;
+      }
+
+      if (e.target.closest("input, textarea, button, label, form.composer")) {
+        return;
+      }
+
+      const card = e.target.closest(".card[data-key]");
+      if (!card) return;
+      const key = card.getAttribute("data-key") || "";
+      if (key === state.expandedKey) return;
+      state.expandedKey = key;
+      state.confirmDeleteKey = "";
+      renderList(true);
+    });
+
+    $newBtn.addEventListener("click", () => {
+      state.creating = !state.creating;
+      renderList();
+    });
+    $refreshBtn.addEventListener("click", () => refreshFromServer());
+    $clearAttachedBtn.addEventListener("click", () => clearDialogContext());
+
+    function syncHostContext(ctx) {
+      if (!ctx) return;
+      if (ctx.theme) {
+        applyDocumentTheme(ctx.theme);
+        document.documentElement.setAttribute("data-theme", ctx.theme);
+      }
+      if (ctx.styles?.variables) {
+        applyHostStyleVariables(ctx.styles.variables);
+      }
+    }
+
+    app.ontoolinput = ({ arguments: args }) => {
+      if (args?.category) state.activeCategory = String(args.category);
+      if (args?.query) {
+        state.searchQuery = String(args.query);
+        $search.value = state.searchQuery;
+      }
+    };
+
+    app.ontoolresult = (result) => {
+      if (result?.structuredContent && Array.isArray(result.structuredContent.prompts)) {
+        applySnapshot(result.structuredContent);
+      }
+    };
+
+    app.onhostcontextchanged = (ctx) => syncHostContext(ctx);
+
+    await app.connect();
+    state.caps = app.getHostCapabilities() || {};
+    syncHostContext(app.getHostContext());
+    renderAttachedBar();
+
+    if (!state.hydrated) {
+      await refreshFromServer();
+    }
+  </script>
+</body>
+</html>

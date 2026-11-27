@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "prompt_vault": {
+      "command": "bash",
+      "args": [
+        "${PLUGIN_ROOT}/bin/run-mcp.sh",
+        "--data-dir",
+        "${PLUGIN_DATA}"
+      ]
+    }
+  }
+}
